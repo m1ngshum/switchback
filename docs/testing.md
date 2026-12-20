@@ -13,6 +13,25 @@ MV3 extension, completed a real browser-to-helper ping, and got an `accepted`
 reply for a synthetic HTTPS URL. The temporary registration was removed. The
 probe did not inspect the picker or select a recipient.
 
+## Browser tests on macOS
+
+The Verify workflow runs these commands after `npm test` on pushes and pull requests.
+After `npm ci --ignore-scripts`, run them locally with Node.js 26 and Xcode Command Line Tools.
+
+```sh
+npx --no-install playwright install --no-shell chromium
+npm run test:e2e
+```
+
+The first test loads the unpacked ZIP in a disposable Chromium profile and
+pings the real Swift helper through the setup page. It copies the installer’s
+Chrome registration into the test profile. The second profile grants only
+the test origin extra access in a temporary manifest. It routes synthetic
+pages and PNG bytes locally, dispatches menu events and simulates the native
+port to check previews, outgoing payloads, busy feedback, cancellation and retry.
+Keep testing Brave menus, permission prompts, the macOS picker and actual
+iPhone receipt manually. Neither test sends files to a device.
+
 ## Physical-device test: November 3, 2026
 
 Unpacked 0.1.0, source commit `15c21be`, in the active Brave profile on

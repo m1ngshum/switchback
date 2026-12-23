@@ -51,7 +51,7 @@ test("preview, cancel, retry and share synthetic content in Chromium", async t =
   const {context, worker} = await launch(t, true);
   const source = "https://sample.test/?id=123&utm_source=test";
   const image = "https://sample.test/pig.png";
-  const text = "AirDrop 0.3.0\n许可 🐱";
+  const text = "AirDrop 0.3.0\n许可 🐱\nEnd";
   const bytes = png();
   await context.route(/^https?:/, route => {
     const url = route.request().url();
@@ -126,7 +126,9 @@ test("preview, cancel, retry and share synthetic content in Chromium", async t =
   await signed.close();
 
   await page.locator("pre").evaluate(el => getSelection().selectAllChildren(el));
-  await menu("selectionWithSource", {selectionText: text.replace("\n", " "), frameId: 0});
+  const selectionText = text.replaceAll("\n", " ");
+  assert.equal(selectionText, "AirDrop 0.3.0 许可 🐱 End");
+  await menu("selectionWithSource", {selectionText, frameId: 0});
   await received(4, "selectionWithSource", {text, url: source});
   await menu("image", {srcUrl: image});
   await received(5, "png", {base64: bytes.toString("base64")});

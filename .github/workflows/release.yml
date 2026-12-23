@@ -1,0 +1,125 @@
+name: GitHub Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact vX.Y.Z matching the extension manifest
+        required: true
+        type: string
+      sha:
+        description: Full tested main commit
+        required: true
+        type: string
+      create_tag:
+        description: Create this unused tag after approval
+        default: false
+        type: boolean
+
+permissions: {}
+concurrency:
+  group: github-release
+  cancel-in-progress: false
+env:
+  REQUESTED_TAG: ${{ inputs.tag }}
+  REQUESTED_SHA: ${{ inputs.sha }}
+  CREATE_TAG: ${{ inputs.create_tag }}
+  NEW_TAG_PUSH: ${{ github.event.created && !github.event.deleted && !github.event.forced }}
+
+jobs:
+  prepare:
+    if: >-
+      github.repository_id == '1443948319' && github.run_attempt == '1' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sha == github.sha) ||
+       (github.event_name == 'push' && github.event.created && !github.event.deleted && !github.event.forced))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      binding: ${{ steps.check.outputs.binding }}
+      checksum: ${{ steps.check.outputs.checksum }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Require current main before running any repository code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/m1ngshum/switchback/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts && npm run build && sh scripts/release-assets.sh
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs prepare
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate
+          path: .build/release/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: prepare
+    if: >-
+      github.run_attempt == '1' && needs.prepare.outputs.binding &&
+      needs.prepare.outputs.checksum && needs.prepare.outputs.artifact
+    environment:
+      name: release
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      attestations: write
+      id-token: write
+    env:
+      BINDING: ${{ needs.prepare.outputs.binding }}
+      CHECKSUM: ${{ needs.prepare.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release.mjs
+            extension/manifest.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          path: .build/release
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Verify owner approval, candidate bytes, CI and refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs approve
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: '.build/release/*'
+          create-storage-record: false
+      - name: Verify provenance, publish and verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in .build/release/*; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
+          node scripts/release.mjs publish

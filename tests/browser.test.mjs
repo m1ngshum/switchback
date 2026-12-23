@@ -126,9 +126,8 @@ test("preview, cancel, retry and share synthetic content in Chromium", async t =
   await signed.close();
 
   await page.locator("pre").evaluate(el => getSelection().selectAllChildren(el));
-  const selectionText = text.replaceAll("\n", " ");
-  assert.equal(selectionText, "AirDrop 0.3.0 许可 🐱 End");
-  await menu("selectionWithSource", {selectionText, frameId: 0});
+  // Chromium flattens both line breaks in the menu event, but the DOM retains them.
+  await menu("selectionWithSource", {selectionText: "AirDrop 0.3.0 许可 🐱 End", frameId: 0});
   await received(4, "selectionWithSource", {text, url: source});
   await menu("image", {srcUrl: image});
   await received(5, "png", {base64: bytes.toString("base64")});

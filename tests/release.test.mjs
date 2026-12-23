@@ -39,9 +39,12 @@ function fixture(existing = false) {
       case "actions/workflows/verify.yml/runs?branch=main&event=push&head_sha=" + sha:
         return {total_count: 1, workflow_runs: [run]};
       case "actions/runs/7/jobs": return {total_count: 2, jobs};
-      case "releases?per_page=100&page=1": return state.releases;
+      case "releases?per_page=100&page=1": return state.releases.slice(0, 100);
+      case "releases?per_page=100&page=2": return state.releases.slice(100);
       case "git/ref/heads/main": return {object: state.main};
-      case "git/matching-refs/tags/" + tag: return state.refs;
+      case "git/matching-refs/tags/" + tag:
+        if (state.draft?.draft) state.beforeFinalRead?.(state.draft);
+        return state.refs;
       case "git/tags/" + "b".repeat(40): return {object: commit};
       case "git/refs":
         assert.deepEqual(data, {ref: "refs/tags/" + tag, sha});
@@ -53,6 +56,7 @@ function fixture(existing = false) {
         return state.draft;
       case "releases/8/assets?name=test.zip":
         state.draft.assets.push({name: "test.zip", state: "uploaded", digest: "sha256:" + createHash("sha256").update(data).digest("hex")});
+        state.afterUpload?.(state);
         return;
       case "releases/8":
         if (method) state.draft.draft = data.draft;
@@ -102,9 +106,49 @@ test("moving an annotated tag even to the same commit invalidates approval", asy
   assert.deepEqual(state.writes, []);
 });
 
+const older = Array.from({length: 100}, (_, i) => ({id: i + 100, tag_name: "old-" + i}));
+
+test("publication requires exactly one unchanged draft across all pages", async () => {
+  for (const afterUpload of [
+    s => s.releases = [],
+    s => s.releases = [{...s.draft, tag_name: "other"}],
+    s => s.releases = [{...s.draft, id: 9}],
+    s => s.releases = [{...s.draft, prerelease: true}],
+    s => s.releases = [{...s.draft, draft: false}],
+    s => s.releases = [{...s.draft, target_commitish: "other"}],
+    s => s.releases = [s.draft, ...older, s.draft],
+    s => s.releases = [s.draft, ...older, {...s.draft, tag_name: "other"}],
+    s => s.releases = [s.draft, ...older, {...s.draft, id: 9}],
+    s => s.draft.assets[0].digest = "sha256:" + "0".repeat(64),
+  ]) {
+    const state = fixture(true);
+    state.afterUpload = afterUpload;
+    await assert.rejects(publish(state.api, pushed, files, "9:" + sha), {code: "ERR_ASSERTION"});
+    assert.deepEqual(state.writes, ["POST releases", "POST releases/8/assets?name=test.zip"]);
+  }
+});
+
+test("changes during the final ref check stop publication before PATCH", async () => {
+  for (const beforeFinalRead of [
+    draft => draft.id = 9,
+    draft => draft.tag_name = "other",
+    draft => draft.draft = false,
+    draft => draft.prerelease = true,
+    draft => draft.target_commitish = "other",
+    draft => draft.assets[0].digest = "sha256:" + "0".repeat(64),
+    draft => draft.assets.push({...draft.assets[0]}),
+  ]) {
+    const state = fixture(true);
+    state.beforeFinalRead = beforeFinalRead;
+    await assert.rejects(publish(state.api, pushed, files, "9:" + sha), {code: "ERR_ASSERTION"});
+    assert.deepEqual(state.writes, ["POST releases", "POST releases/8/assets?name=test.zip"]);
+  }
+});
+
 test("publish creates only an explicitly requested tag and verifies public assets", async () => {
   for (const candidate of [manual, pushed]) {
     const state = fixture(!candidate.create);
+    if (candidate.create) state.releases.push(...older);
     const binding = await guard(state.api, candidate);
     await publish(state.api, candidate, files, binding, async () => new Response("test"));
     assert.deepEqual(state.writes, [

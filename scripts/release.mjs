@@ -90,6 +90,14 @@ async function checkCI(api, sha) {
   }
 }
 
+function verifyDraft(release, id, {tag, sha}) {
+  assert.equal(release.id, id);
+  assert.equal(release.tag_name, tag);
+  assert.equal(release.draft, true);
+  assert.equal(release.prerelease, false);
+  assert.equal(release.target_commitish, sha);
+}
+
 export async function guard(api, candidate, approved = false, draftId = null) {
   const {sha, tag, run} = candidate;
   const gate = await api("environments/release");
@@ -106,17 +114,21 @@ export async function guard(api, candidate, approved = false, draftId = null) {
     assert.equal(one(review.environments).id, gate.id);
   }
   await checkCI(api, sha);
+  let found = false;
   for (let page = 1; ; page++) {
     const releases = await api("releases?per_page=100&page=" + page);
     assert.ok(Array.isArray(releases));
     for (const release of releases) {
       assert.equal(typeof release.tag_name, "string");
-      if (release.tag_name === tag) {
-        assert.ok(draftId && release.id === draftId && release.draft === true, "Existing release or draft");
+      if (release.tag_name === tag || release.id === draftId) {
+        assert.ok(draftId !== null && !found, "Unexpected or duplicate release");
+        verifyDraft(release, draftId, candidate);
+        found = true;
       }
     }
     if (releases.length < 100) break;
   }
+  if (draftId !== null) assert.ok(found, "Missing release draft");
   const main = await api("git/ref/heads/main");
   assert.equal(main.object.type, "commit");
   assert.equal(main.object.sha, sha);
@@ -161,21 +173,20 @@ export async function publish(api, candidate, files, binding, download) {
     tag_name: tag, name: tag, target_commitish: sha, draft: true,
     body: `Browser extension only. [Build the macOS helper from source](https://github.com/${repo}/tree/${sha}).`,
   });
-  assert.equal(draft.draft, true);
-  assert.equal(draft.tag_name, tag);
-  assert.ok(Number.isSafeInteger(draft.id));
-  const path = "releases/" + draft.id;
+  const draftId = draft.id;
+  assert.ok(Number.isSafeInteger(draftId));
+  verifyDraft(draft, draftId, candidate);
+  const path = "releases/" + draftId;
   for (const [name, bytes] of files) {
     await api(path + "/assets?name=" + name, "POST", bytes);
   }
+  assert.equal(await guard(api, existing, true, draftId), binding);
   const staged = await api(path);
-  assert.equal(staged.draft, true);
-  assert.equal(staged.tag_name, tag);
+  verifyDraft(staged, draftId, candidate);
   verifyAssets(staged, files);
-  assert.equal(await guard(api, existing, true, draft.id), binding);
   await api(path, "PATCH", {draft: false});
   const live = await api("releases/tags/" + tag);
-  assert.equal(live.id, draft.id);
+  assert.equal(live.id, draftId);
   assert.equal(live.tag_name, tag);
   assert.equal(live.draft, false);
   assert.equal(live.prerelease, false);

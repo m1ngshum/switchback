@@ -1,30 +1,31 @@
 # Publishing plan
 
-The current source builds 0.2.1. For the existing 0.1.0 draft, use the
-[0.1.0 packaging instructions and source](https://github.com/m1ngshum/brave-airdrop/blob/3222a96fda7a6bed1c575166a27498ba84cac9b8/docs/publishing.md).
+The 0.3.0 development candidate includes clean-link previews, selected tabs,
+PNG sharing and the Switchback artwork. For the existing 0.1.0 draft, use the
+[0.1.0 packaging instructions and source](https://github.com/m1ngshum/switchback/blob/3222a96fda7a6bed1c575166a27498ba84cac9b8/docs/publishing.md).
 Check the version in the archived manifest against the intended submission.
 
 1. Review the [release checklist](release-review.md) and pass the
    remaining [physical device checks](testing.md) before submission.
 2. From the repository root, build a fresh extension ZIP and checksum.
-   Review the ZIP contents. The manifest must be at the archive root.
+   Use an isolated checkout if Brave loads `dist` from another checkout.
 
    ```sh
-   (
-     set -eu
-     npm ci --ignore-scripts
-     npm run build
-     mkdir -p .build
-     staging=$(mktemp -d "$PWD/.build/store-zip.XXXXXX")
-     trap 'rm -rf "$staging"' EXIT
-     (cd dist && zip -MM -X "$staging/airdrop-extension.zip" manifest.json background.js setup.html setup.js)
-     mv "$staging/airdrop-extension.zip" .build/airdrop-extension.zip
-     (cd .build && shasum -a 256 airdrop-extension.zip > airdrop-extension.zip.sha256)
-   )
+   npm ci --ignore-scripts && npm run package &&
+   unzip -t .build/switchback.zip &&
+   unzip -Z1 .build/switchback.zip &&
+   unzip -p .build/switchback.zip manifest.json &&
+   (cd .build && shasum -a 256 -c switchback.zip.sha256)
    ```
 
-3. Use the existing Local Share Bridge item in the [Chrome Web Store Developer Dashboard](https://developer.chrome.com/docs/webstore/publish).
-   Confirm that its extension ID is `blbeidgcnkmmlcmgafgpgoaaabnnokga`.
+   Expect 15 files at the archive root, including the manifest, four PNG
+   icons and the two SVG wordmarks. The helper, source files, master artwork
+   and branding preview stay outside the ZIP. Use `branding/icon-128.png`
+   for the listing icon and capture screenshots from the reviewed build.
+
+3. In the [Chrome Web Store Developer Dashboard](https://developer.chrome.com/docs/webstore/publish),
+   locate the existing **Local Share Bridge** draft by extension ID
+   `blbeidgcnkmmlcmgafgpgoaaabnnokga`. Verify the listing name and ID before submission.
    Prepare the icon, screenshot, public [privacy policy](privacy.md), permission
    justifications, and reviewer instructions before requesting public review.
 4. Give reviewers a public link to the exact reviewed helper source revision
@@ -38,7 +39,7 @@ is the planned visibility.
 
 ## Terms and submission checks
 
-The review name is **Local Share Bridge**. Use AirDrop and Brave only to
+The candidate name is **Switchback**. Use AirDrop and Brave only to
 describe the feature and browser compatibility, and use original icons and
 artwork. Avoid marks in the store title, installer name and release branding.
 [Apple's trademark guidelines](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html)
@@ -55,10 +56,10 @@ Review the applicable signing agreement if a later release distributes binaries.
 For the [Chrome Web Store policies](https://developer.chrome.com/docs/webstore/program-policies/policies)
 and [developer agreement](https://developer.chrome.com/docs/webstore/program-policies/terms):
 
-- Describe one purpose: user-initiated sharing of a page, link, or text through
+- Describe one purpose: user-initiated sharing of pages, links, selected tabs, text and small PNGs through
   the macOS AirDrop feature. Disclose the separate macOS helper and system
   requirements prominently before installation; do not download or install it
-  automatically. Include permissions, data use, the temporary text-file fallback,
+  automatically. Include optional tab access, required permissions, data use, the image request, temporary files,
   and the public privacy-policy URL in the store submission.
 - Provide the exact helper source revision, installation and removal steps, and
   a test procedure. Check the store ID with the packaged extension in Brave on

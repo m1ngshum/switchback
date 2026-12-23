@@ -1,15 +1,21 @@
+import {highlighted, readingList, fitsDocument, hasSupportedAddressEncoding} from "../dist/selected-tabs.js";
+import {cleanLink} from "../dist/clean-link.js";
+import {maxImageBytes, validateImage} from "../dist/image-validation.js";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
+import {png} from "./png.mjs";
 import {runInNewContext} from "node:vm";
 
 function loadWorker(onRequest, executeScript, timers = {setTimeout, clearTimeout}) {
   const listeners = {};
   const toolbar = {};
+  const menus = [];
   const event = {addListener() {}};
   const chrome = {
+    tabs: {onRemoved: event},
     scripting: {executeScript},
-    contextMenus: {onClicked: {addListener(fn) { listeners.click = fn; }}},
+    contextMenus: {create(item) { menus.push(item); }, onClicked: {addListener(fn) { listeners.click = fn; }}},
     action: {
       onClicked: event,
       setTitle({title}) { toolbar.title = title; },
@@ -18,7 +24,8 @@ function loadWorker(onRequest, executeScript, timers = {setTimeout, clearTimeout
     runtime: {
       getURL: path => "chrome-extension://example/" + path,
       onMessage: {addListener(fn) { listeners.check = fn; }},
-      onInstalled: event,
+      onInstalled: {addListener(fn) { listeners.install = fn; }},
+      onConnect: event,
       connectNative() {
         let reply;
         return {
@@ -28,9 +35,15 @@ function loadWorker(onRequest, executeScript, timers = {setTimeout, clearTimeout
       }
     }
   };
-  runInNewContext(readFileSync("dist/background.js", "utf8"),
-    {chrome, crypto, URL, TextEncoder, ...timers});
-  return {...listeners, toolbar};
+  const worker = readFileSync("dist/background.js", "utf8")
+    .replace('import { highlighted, readingList, fitsDocument, hasSupportedAddressEncoding } from "./selected-tabs.js";', "")
+    .replace('import { cleanLink } from "./clean-link.js";', "")
+    .replace('import { maxImageBytes, validateImage } from "./image-validation.js";', "");
+  runInNewContext(worker, {
+    highlighted, readingList, fitsDocument, hasSupportedAddressEncoding, cleanLink, maxImageBytes, validateImage,
+    chrome, crypto, URL, TextEncoder, Uint8Array, AbortController, btoa, ...timers
+  });
+  return {...listeners, toolbar, menus};
 }
 
 test("selection actions share the chosen content and attribute frames correctly", () => {
@@ -234,7 +247,11 @@ test("setup distinguishes older helpers and ignores unrelated ping replies", () 
   run();
   capabilities = ["selectionWithSource"];
   run();
-  assert.deepEqual(results, ["legacy", "ready"]);
+  capabilities = ["selectionWithSource", "png"];
+  run();
+  capabilities = ["selectionWithSource", "png", "tabs"];
+  run();
+  assert.deepEqual(results, ["legacy", "no-png", "no-tabs", "ready"]);
 });
 
 test("an accepted share blocks setup and a second share until cancellation", () => {
@@ -245,7 +262,7 @@ test("an accepted share blocks setup and a second share until cancellation", () 
     actions.push(action);
     const response = {version: 1, requestId};
     if (action === "ping") {
-      reply({...response, status: "ready", capabilities: ["selectionWithSource"]});
+      reply({...response, status: "ready", capabilities: ["selectionWithSource", "png", "tabs"]});
       return;
     }
     reply({...response, status: "accepted"});
@@ -269,4 +286,121 @@ test("an accepted share blocks setup and a second share until cancellation", () 
   share();
   assert.deepEqual(results, ["busy", "ready"]);
   assert.deepEqual(actions, ["share", "ping", "share"]);
+});
+
+const regular = {incognito: false};
+const image = {menuItemId: "image", pageUrl: "https://example.org/page", srcUrl: "https://example.org/p.png"};
+function imageWorker(fetch, timers = {}) {
+  const requests = [];
+  const worker = loadWorker((request, reply) => {
+    requests.push(request);
+    reply({version: 1, requestId: request.requestId, status: "cancelled"});
+  }, undefined, {fetch, setTimeout, clearTimeout, ...timers});
+  return {...worker, requests};
+}
+
+function response(bytes = png(), headers = {}) {
+  return {url: image.srcUrl, status: 200, redirected: false,
+    headers: new Headers({"Content-Type": "image/png", ...headers}),
+    body: new Response(bytes).body};
+}
+
+test("image menu downloads only the clicked PNG and sends only bytes", async () => {
+  const calls = [];
+  const {install, menus, click, requests} = imageWorker(async (url, options) => {
+    calls.push([url, options]);
+    return response();
+  });
+  install();
+  assert.deepEqual([...menus.find(m => m.id === "image").contexts], ["image"]);
+  await click({...image, linkUrl: "https://example.org/other", frameId: 0, frameUrl: image.pageUrl}, regular);
+  assert.equal(calls.length, 1);
+  const [[url, options]] = calls;
+  assert.equal(url, image.srcUrl);
+  assert.equal(options.credentials, "omit");
+  assert.equal(options.referrerPolicy, "no-referrer");
+  assert.equal(options.redirect, "error");
+  assert.equal(options.cache, "no-store");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].kind, "png");
+  assert.deepEqual({...requests[0].payload}, {base64: png().toString("base64")});
+});
+
+test("blocked image targets never start a request", async () => {
+  let calls = 0;
+  const {click, requests, toolbar} = imageWorker(() => { calls++; });
+  for (const tab of [undefined, {}, {incognito: true}]) await click(image, tab);
+  for (const changes of [
+    {frameId: 4}, {frameId: 0, frameUrl: "https://other.org/"}, {frameUrl: image.pageUrl}, {pageUrl: undefined}, {pageUrl: "about:blank"},
+    {pageUrl: "http://example.org/", srcUrl: "http://example.org/image"},
+    ...[undefined, "data:image/png,test", "file:///private/test", "blob:https://example.org/id",
+        "https://other.example.org/img", "https://user@example.org/img", image.srcUrl + "?secret",
+        image.srcUrl + "#fragment", image.srcUrl + "x".repeat(8192),
+        "https://localhost/img", "https://127.0.0.1/img"].map(srcUrl => ({srcUrl})),
+    ...["https://127.0.0.1/", "https://[::1]/", "https://localhost/", "https://example.org:8443/"]
+      .map(pageUrl => ({pageUrl, srcUrl: pageUrl + "image.png"}))
+  ]) {
+    await click({...image, ...changes}, regular);
+    assert.equal(toolbar.badge, "!");
+  }
+  assert.equal(calls, 0);
+  assert.equal(requests.length, 0);
+});
+
+test("inaccessible, redirected, malformed and oversized responses abort without a native request", async () => {
+  for (const result of [
+    null, {...response(), status: 403}, {...response(), status: 206},
+    {...response(), redirected: true}, {...response(), url: image.srcUrl + "/other"},
+    response(png(), {"Content-Type": "image/jpeg"}), response(Buffer.from("not a png")),
+    response(png(), {"Content-Length": "81921"}),
+    {...response(), body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(81920));
+        controller.enqueue(new Uint8Array(1));
+        // Leave open. Must reject before asking for another chunk.
+      }
+    })}
+  ]) {
+    let signal;
+    const {click, requests, toolbar} = imageWorker(async (_, options) => {
+      signal = options.signal;
+      if (!result) throw Error("private diagnostic");
+      return result;
+    });
+    await click(image, regular);
+    assert.ok(signal.aborted);
+    assert.equal(requests.length, 0);
+    assert.equal(toolbar.badge, "!");
+    assert.doesNotMatch(toolbar.title, /private|example/);
+    await click({menuItemId: "page", pageUrl: image.pageUrl});
+    assert.equal(requests[0].kind, "url");
+  }
+});
+
+test("stalled downloads hold the busy state and time out", async () => {
+  let expire;
+  const {click, requests, toolbar} = imageWorker((_, {signal}) => new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(Error()));
+  }), {setTimeout(fn, ms) { if (ms === 10000) expire = fn; }});
+  const pending = click(image, regular);
+  const page = {menuItemId: "page", pageUrl: image.pageUrl};
+  await click(page);
+  assert.match(toolbar.title, /wait/);
+  expire();
+  await pending;
+  assert.equal(requests.length, 0);
+  await click(page);
+  assert.equal(requests.length, 1);
+});
+
+test("an older helper rejecting PNG shows upgrade advice without retrying or sharing a URL", async () => {
+  const actions = [];
+  const {click, toolbar} = loadWorker(({kind, requestId}, reply) => {
+    actions.push(kind);
+    reply({version: 1, requestId, status: "error", error: {code: "INVALID_REQUEST"}});
+  }, undefined, {setTimeout, clearTimeout, fetch: async () => response()});
+  await click(image, regular);
+  assert.match(toolbar.title, /matching helper/);
+  await click({menuItemId: "link", linkUrl: image.pageUrl});
+  assert.deepEqual(actions, ["png", "url"]);
 });

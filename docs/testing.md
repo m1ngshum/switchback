@@ -4,13 +4,33 @@
 temporary home. It covers exact origin matching, diagnostic framing, malformed
 and oversized frames, UTF-16 rejection, legacy and current setup replies,
 unsupported requests, install permissions, refusing to
-overwrite an existing registration, and retrying an interrupted uninstall.
+overwrite an existing registration, retrying an interrupted uninstall and
+checking the extension ZIP.
 Physical AirDrop tests require a nearby receiver.
 
 On macOS 27.2 with Brave 156.1.98.63, an isolated headless profile loaded the
 MV3 extension, completed a real browser-to-helper ping, and got an `accepted`
 reply for a synthetic HTTPS URL. The temporary registration was removed. The
 probe did not inspect the picker or select a recipient.
+
+## Browser tests on macOS
+
+The Verify workflow runs these commands after `npm test` on pushes and pull requests.
+After `npm ci --ignore-scripts`, run them locally with Node.js 26 and Xcode Command Line Tools.
+
+```sh
+npx --no-install playwright install --no-shell chromium
+npm run test:e2e
+```
+
+The first test loads the unpacked ZIP in a disposable Chromium profile and
+pings the real Swift helper through the setup page. It copies the installer’s
+Chrome registration into the test profile. The second profile grants only
+the test origin extra access in a temporary manifest. It routes synthetic
+pages and PNG bytes locally, dispatches menu events and simulates the native
+port to check previews, outgoing payloads, busy feedback, cancellation and retry.
+Keep testing Brave menus, permission prompts, the macOS picker and actual
+iPhone receipt manually. Neither test sends files to a device.
 
 ## Physical-device test: November 3, 2026
 
@@ -40,11 +60,11 @@ byte-for-byte Unicode, newline, and emoji preservation and private permissions.
 
 Still pending: a clean-profile install, Brave
 restart, simultaneous requests, missing-helper and unavailable-AirDrop
-feedback, and a macOS 14 run. Images and downloaded files are deferred.
+feedback, and a macOS 14 run. Image checks are listed below.
 
 ## 0.2.0 checks
 
-On December 13, 2026 (Hong Kong), [issue #14](https://github.com/m1ngshum/brave-airdrop/issues/14)
+On December 13, 2026 (Hong Kong), [issue #14](https://github.com/m1ngshum/switchback/issues/14)
 recorded checks of `aa45b6db84c56974ab7fa91fc1a7d2a9aa6ab8b5` on macOS 27.3
 with Brave 159.1.101.63. The local 0.2.0 ZIP passed integrity checks and
 contained only `manifest.json`, `background.js`, `setup.html` and `setup.js`.
@@ -112,3 +132,82 @@ iPhone receives the exact multiline Unicode text. With source, expect one
 UTF-8 file containing the selection, two LF bytes and the page or frame URL.
 For a frame that denies access, expect Brave's menu text with the frame URL.
 If the iPhone is missing, open Apple's instructions from the setup page.
+
+## 0.3.0 candidate checks
+
+1. Run `npm test`, then build and inspect the ZIP using the
+   [publishing instructions](publishing.md). Repeat from a clean checkout
+   of the same revision with the same toolchain and compare SHA-256 digests.
+2. Use a disposable Brave profile and load the unpacked ZIP. Confirm
+   the name **Switchback**, version 0.3.0 and the extension and toolbar icons.
+   Check the setup and preview wordmarks in light and dark mode.
+3. Repeat the outstanding [0.2.1 checks](#021-checks) on the 0.3.0 build
+   with its matching helper, then run the feature checks below on synthetic
+   content in Brave and on a nearby iPhone.
+
+## Clean-link preview
+
+- Right-click a page or hyperlink and open the corresponding clean-link
+  preview. Verify the destination, URL and removed names. On a tracked
+  link, share each choice with a nearby iPhone and compare the exact
+  received URL against the respective candidate.
+- Repeat with a signed URL containing a tracking key. Confirm the preview
+  offers only the original and the received URL retains all parameters.
+- Try a URL with embedded credentials. Expect feedback without a preview
+  or picker. Repeat direct page and link sharing with ordinary URLs.
+- Try a query with raw brackets, such as `?item[]=1&utm_medium=test`.
+  Expect the toolbar to report unsupported link encoding. Repeat with
+  `?item%5B%5D=1&utm_medium=test` and verify the preview preserves the
+  encoded brackets in both choices.
+- Cancel or close a preview and verify no picker opens. Verify the extension
+  tab address, browser history and logs contain no previewed URL.
+
+## PNG sharing
+
+`npm test` uses synthetic PNGs, mocked worker fetches and a Swift fixture
+that invokes the real delegate callbacks with a dummy sharing service.
+It checks bytes, file modes and directory removal after success, failure,
+cancellation and stdin EOF. No recipient or live download is involved.
+
+Still required before acceptance on the integrated build:
+
+1. Check setup with an older helper and then the matching helper. Use a
+   controlled public HTTPS page with a supported same-origin test PNG.
+   Verify the menu in Brave, one anonymous request without a referrer,
+   no redirect follow-up, and no image bytes or URLs in application logs.
+2. Cancel, retry and send. Confirm the iPhone opens the expected image.
+   Inspect temporary cleanup on completion, cancellation, failure and
+   browser disconnect. Repeat page, link and selection sharing.
+3. Try private tabs, frames, cross-origin images, inaccessible URLs,
+   redirects, JPEG, metadata-bearing PNG and oversized PNG. Expect
+   feedback without an AirDrop picker or fallback share.
+
+## Selected tabs
+
+Offline tests use synthetic tab metadata, preview controls and extension
+ports. The Swift fixture checks ordered HTML, escaping, validation, private
+modes and cleanup on success, failure, cancellation and disconnect. It
+never invokes AirDrop.
+
+Pending checks on the integrated build in Brave and on iPhone:
+
+1. Check setup and doctor with the previous PNG helper and the matching
+   helper. Confirm only the latter advertises selected tabs.
+2. Select several synthetic pages in one regular window, including a
+   browser-internal page such as `brave://settings`. Leave other tabs
+   unselected and another window open.
+   Right-click the toolbar icon and choose **Preview Selected Tabs**.
+   Deny access and verify one-click and shortcut sharing still work.
+   Confirm a private window cannot start a batch.
+3. Repeat and grant access. Verify selection survives opening the popup,
+   the list follows tab order, and skips show reasons without page data.
+   Expect the browser-internal page to be skipped and private windows to
+   be excluded. Regular HTTP(S) intranet URLs can contain sensitive details
+   and remain eligible. Verify the feature makes no requests to those sites.
+   Change the selection during a fresh permission prompt and expect expiry.
+   Check that preview addresses and application logs omit titles and URLs.
+4. Remove an entry, cancel and retry. Check picker cancellation, busy
+   feedback, retry and temporary file removal. Send a list containing
+   Unicode, markup-like titles and query parameters to an iPhone. Verify
+   one HTML file opens, preserves the reviewed order and literal titles,
+   and each link is tappable and goes to the expected destination.

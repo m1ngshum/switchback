@@ -62,3 +62,5 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: npx --no-install playwright install --no-shell chromium
+      - run: npm run test:e2e

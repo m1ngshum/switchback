@@ -6,7 +6,7 @@
     "test": "npm run build && sh tests/test.sh"
   },
   "devDependencies": {
-    "@types/chrome": "0.3.7",
+    "@types/chrome": "0.3.10",
     "typescript": "7.0.2"
   }
 }

@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Check AirDrop setup | Local Share Bridge</title>
+  <title>Check AirDrop setup | Switchback</title>
   <style>
     :root { color-scheme: light dark; }
     body { font: 1rem/1.55 system-ui, sans-serif; max-width: 45rem; margin: 3rem auto; padding: 0 1rem; }
+    .wordmark { display: block; width: min(12rem, 100%); height: auto; }
     h2 { margin-top: 2rem; }
     code { overflow-wrap: anywhere; user-select: all; }
     button { font: inherit; }
@@ -15,18 +16,22 @@
 </head>
 <body>
   <main>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg">
+      <img class="wordmark" src="logo-light.svg" width="760" height="144" alt="Switchback">
+    </picture>
     <h1>Check AirDrop setup</h1>
     <p>Check whether this browser can reach the macOS helper registered for this extension.</p>
     <button id="check" type="button">Check AirDrop setup</button>
     <p id="status" role="status"></p>
     <h2>Install or update the macOS helper</h2>
-    <p>From the Local Share Bridge source directory, run <code id="install"></code> and then <code>scripts/doctor.sh</code>. To replace an existing helper or register a different extension ID, first close the AirDrop picker and run <code>scripts/uninstall-local.sh</code>.</p>
-    <p><a href="https://github.com/m1ngshum/brave-airdrop#local-installation">Local installation instructions</a></p>
+    <p>From the Switchback source directory, run <code id="install"></code> and then <code>scripts/doctor.sh</code>. To replace an existing helper or register a different extension ID, first close the AirDrop picker and run <code>scripts/uninstall-local.sh</code>.</p>
+    <p><a href="https://github.com/m1ngshum/switchback#local-installation">Local installation instructions</a></p>
     <h2>iPhone missing from the AirDrop picker?</h2>
     <p>Keep the iPhone nearby and unlocked. Turn on Wi-Fi and Bluetooth on both devices and turn off Personal Hotspot. Check AirDrop receiving on the iPhone. For Contacts Only, make sure the recipient has your Apple Account email address or phone number in your contact card. Alternatively, try Everyone for 10 Minutes.</p>
     <p><a href="https://support.apple.com/en-us/119857">Apple’s AirDrop instructions</a></p>
     <h2>Keyboard shortcut</h2>
-    <p>Find Local Share Bridge under Keyboard shortcuts in your browser’s Extensions settings. Assign a shortcut to activate the extension and share the current page.</p>
+    <p>Find Switchback under Keyboard shortcuts in your browser’s Extensions settings. Assign a shortcut to activate the extension and share the current page.</p>
   </main>
 </body>
 </html>

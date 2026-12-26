@@ -1,12 +1,16 @@
 {
-  "name": "brave-airdrop",
+  "name": "switchback",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "sh scripts/build-extension.sh",
-    "test": "npm run build && sh tests/test.sh"
+    "package": "npm run build && sh scripts/package-extension.sh",
+    "test": "npm run build && node --test tests/clean-link.test.mjs tests/package.test.mjs && sh tests/test.sh",
+    "test:e2e": "npm run package && node --test tests/browser.test.mjs"
   },
   "devDependencies": {
     "@types/chrome": "0.3.7",
+    "playwright": "1.66.1",
     "typescript": "7.0.2"
   }
 }

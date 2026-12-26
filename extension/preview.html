@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Share preview | Switchback</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 1rem/1.55 system-ui, sans-serif; max-width: 45rem; margin: 3rem auto; padding: 0 1rem; }
+    .wordmark { display: block; width: min(12rem, 100%); height: auto; }
+    li { margin-bottom: 1rem; overflow-wrap: anywhere; }
+    li span { display: block; margin-bottom: 0.25rem; }
+    dt { font-weight: bold; }
+    #original-url { overflow-wrap: anywhere; }
+    details { margin-bottom: 1rem; }
+    dd { margin: 0 0 1rem; overflow-wrap: anywhere; }
+    button { font: inherit; margin: 0 0.5rem 0.5rem 0; }
+  </style>
+  <script src="preview.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg">
+      <img class="wordmark" src="logo-light.svg" width="760" height="144" alt="Switchback">
+    </picture>
+    <h1>Share preview</h1>
+    <section id="preview" hidden>
+      <dl>
+        <dt>Destination</dt>
+        <dd id="domain"></dd>
+        <dt>Link to share</dt>
+        <dd id="url"></dd>
+        <dt>Removed parameters</dt>
+        <dd id="removed"></dd>
+      </dl>
+      <details id="original-link">
+        <summary>Show original link</summary>
+        <p id="original-url"></p>
+      </details>
+      <button id="clean" type="button">AirDrop clean link</button>
+      <button id="original" type="button">AirDrop original link</button>
+    </section>
+    <section id="tabs" hidden>
+      <div id="permission" hidden>
+        <p>To preview the selection, Brave needs to allow access to tab titles and URLs.
+          This permission covers all tabs and can persist. Switchback queries
+          only highlighted tabs in the window you chose. Leave them selected while granting access.</p>
+        <button id="allow" type="button">Allow tab access</button>
+      </div>
+      <div id="list" hidden>
+        <p>Review the full addresses, including any private parameters.
+          The remaining titles and links will travel in one HTML file.</p>
+        <p id="skipped"></p>
+        <ol id="entries"></ol>
+        <button id="share" type="button">AirDrop reading list</button>
+      </div>
+    </section>
+    <button id="cancel" type="button" hidden>Cancel</button>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

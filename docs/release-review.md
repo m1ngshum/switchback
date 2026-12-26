@@ -1,20 +1,21 @@
-# Release review
+# Switchback release review
 
 In 0.1.0 device tests, a page, a hyperlink and selected Unicode text
 arrived on an iPhone. When macOS rejects plain text, the helper shares the
 selection as a UTF-8 `.txt` file. Store packaging and clean-machine validation
 remain pending.
 
-The extension is designed to send the current page, a clicked link, or
-selected text to a recipient chosen in macOS AirDrop. The extension requires a
-separately installed macOS helper. It sends no content to a project server and
+The extension is designed to send the current page, a clicked link,
+a reading list of selected tabs, a small public PNG or selected text to a recipient chosen in macOS AirDrop.
+The extension requires a separately installed macOS helper. It sends no content to a project server and
 uses no analytics. See the [privacy policy](privacy.md).
 
 | Permission | Purpose |
 | --- | --- |
-| `activeTab` | Read the current URL on invocation and grant temporary access for a selection action. |
-| `contextMenus` | Offer sharing actions on the page, links and selected text. |
+| `activeTab` | Read the current URL on invocation and grant temporary access for a selection or same-origin image action. |
+| `contextMenus` | Offer sharing actions on the page, links, images, selected text and toolbar icon. |
 | `nativeMessaging` | Send the item and receive status from the locally installed helper. |
+| `tabs` (optional) | Read titles and URLs of highlighted tabs for the reading list after the user requests access. |
 | `scripting` | Check the live selection in the clicked frame only on a selection action to restore line breaks and tabs. |
 
 ## Reviewer setup
@@ -23,7 +24,7 @@ uses no analytics. See the [privacy policy](privacy.md).
    Tools (`xcode-select --install`). Check out the exact helper source revision
    linked in the store test instructions.
 2. Install the review copy of the extension. In `brave://extensions`, confirm
-   the displayed ID. For the store item, run:
+   the name **Switchback** and the displayed ID. For the store item, run:
 
    ```sh
    scripts/install-local.sh blbeidgcnkmmlcmgafgpgoaaabnnokga
@@ -38,20 +39,24 @@ uses no analytics. See the [privacy policy](privacy.md).
    Right-click the page, its IANA hyperlink, and selected text to test
    the three context-menu actions. Confirm the corresponding URL or text on
    the phone. The text may arrive as `AirDrop Selection.txt`.
-4. For 0.2.1, right-click the toolbar icon, choose **Check AirDrop setup**
+4. On the 0.3.0 candidate, right-click the toolbar icon, choose **Check AirDrop setup**
    and run the check. Update the helper if prompted. Assign a keyboard
    shortcut and use it to share the current page. Test **AirDrop Selection
    with Source** and confirm the received file includes a multiline
    selection, a blank line and the source URL. See the
    [device checks](testing.md#021-checks).
-5. Close any open picker and run `scripts/uninstall-local.sh`. Remove the
+5. Run the [clean-link checks](testing.md#clean-link-preview), the
+   [PNG checks](testing.md#png-sharing) and the
+   [selected-tab checks](testing.md#selected-tabs) on the 0.3.0 candidate.
+6. Close any open picker and run `scripts/uninstall-local.sh`. Remove the
    extension in Brave.
 
 ## Submission checklist
 
 Build the candidate ZIP using the [publishing instructions](publishing.md).
 Review it and its SHA-256 checksum together. The ZIP contains the browser
-extension only.
+extension only. Confirm version 0.3.0 in the archived manifest and repeat the
+[candidate checks](testing.md#030-candidate-checks) from the unpacked ZIP.
 
 Before submitting to the store:
 

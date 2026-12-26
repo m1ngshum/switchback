@@ -1,19 +1,31 @@
 {
   "manifest_version": 3,
-  "name": "Local Share Bridge",
-  "description": "Share pages, links and selected text using the macOS AirDrop picker and a separately installed native helper.",
-  "version": "0.2.1",
+  "name": "Switchback",
+  "description": "Share pages, links, selected tabs, selections and small public PNGs via the macOS AirDrop picker and a separate native helper.",
+  "version": "0.3.0",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
   "permissions": [
     "activeTab",
     "contextMenus",
     "nativeMessaging",
     "scripting"
   ],
+  "optional_permissions": ["tabs"],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "action": {
-    "default_title": "AirDrop current page"
+    "default_title": "AirDrop current page",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png"
+    }
   },
   "options_ui": {
     "page": "setup.html",

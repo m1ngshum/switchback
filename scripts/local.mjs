@@ -61,15 +61,16 @@ try {
     }
   }
   if (command === "install") {
-    const stage = fs.mkdtempSync(path.join(folder, ".airdrop-"));
+    const stage = fs.mkdtempSync(path.join(folder, ".switchback-"));
     try {
       const binary = path.join(stage, host);
       const json = path.join(stage, "host.json");
-      const build = spawnSync("swiftc", ["macos/Protocol.swift", "macos/main.swift", "-o", binary],
+      const build = spawnSync("swiftc",
+        ["macos/Protocol.swift", "macos/PNG.swift", "macos/Share.swift", "macos/main.swift", "-o", binary],
         {cwd: root, env: {...process.env, MACOSX_DEPLOYMENT_TARGET: "14.0"}, stdio: "inherit"});
       if (build.status !== 0) throw Error("Swift build failed; install Xcode Command Line Tools.");
       fs.chmodSync(binary, 0o700);
-      fs.writeFileSync(json, JSON.stringify({name: host, description: "AirDrop native messaging helper",
+      fs.writeFileSync(json, JSON.stringify({name: host, description: "Switchback native messaging helper",
         path: executable, type: "stdio", allowed_origins: [`chrome-extension://${process.argv[3]}/`]}, null, 2),
         {mode: 0o600});
       const linked = [];
@@ -117,6 +118,11 @@ try {
     }
     if (!Array.isArray(response.capabilities) || !response.capabilities.includes("selectionWithSource")) {
       console.warn("Update the helper to confirm support for AirDrop Selection with Source.");
+    } else if (!response.capabilities.includes("png")) {
+      console.warn("The helper supports selections with source. Update the helper to share PNG images.");
+    }
+    if (!Array.isArray(response.capabilities) || !response.capabilities.includes("tabs")) {
+      console.warn("Update the helper to share selected tabs.");
     }
     console.log("Native protocol ready for extension " + origin.slice(19, -1) + ". Compare with brave://extensions.");
   } else {

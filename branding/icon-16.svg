@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>Switchback</title>
+  <rect x="1" y="1" width="14" height="14" rx="4.25" fill="#2D60FF"/>
+  <g fill="#FFF">
+    <circle cx="4.25" cy="10.5" r="1.875"/>
+    <path d="M4.25 9.5H6.5Q7 9.5 7 9V6Q7 5 8 5H11.5V6.5H9Q8.5 6.5 8.5 7V10Q8.5 11 7.5 11H4.25Z"/>
+    <circle cx="11.5" cy="5.5" r="1.875"/>
+  </g>
+</svg>

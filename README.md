@@ -35,7 +35,11 @@ version 0.3.0. If upgrading from 0.2.0, review the `scripting` permission
 introduced in 0.2.1. Selected tabs use optional tab access when Brave needs
 it to read the selection.
 
-**Reinstall the helper from this checkout for PNG and selected-tab sharing.**
+**Reload the extension before reinstalling the helper.** Older extensions can
+show an unexpected-response warning when the new helper reports completion.
+Closing the AirDrop picker does not confirm delivery. Check the receiving device.
+
+Reinstall the helper from this checkout for PNG and selected-tab sharing.
 Close any open picker, run `scripts/uninstall-local.sh`, then repeat step 3
 with the extension ID shown in Brave. A 0.2.1 helper still supports page,
 link and text sharing, including the URL confirmed in a clean-link preview.

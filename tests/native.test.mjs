@@ -111,8 +111,8 @@ function simulate(payload, outcome, kind = "png") {
   return JSON.parse(result.stdout.subarray(4));
 }
 
-test("private PNG staging cleans up after success, cancellation, failure and stdin EOF", () => {
-  for (const status of ["shared", "cancelled", "error", "disconnect"]) {
+test("private PNG staging cleans up after completion, cancellation, failure and stdin EOF", () => {
+  for (const status of ["completed", "cancelled", "error", "disconnect"]) {
     const reply = simulate({base64: png().toString("base64")}, status);
     if (status !== "disconnect") {
       assert.equal(reply.requestId, requestId);
@@ -121,7 +121,7 @@ test("private PNG staging cleans up after success, cancellation, failure and std
     }
   }
   const rgb = png({width: 1024, height: 1024, color: 2, raw: Buffer.alloc(3073 * 1024)});
-  assert.equal(simulate({base64: rgb.toString("base64")}, "shared").status, "shared");
+  assert.equal(simulate({base64: rgb.toString("base64")}, "completed").status, "completed");
 });
 
 test("helper independently rejects unsupported PNGs, malformed bytes and extra fields", () => {
@@ -148,7 +148,7 @@ test("one ordered, escaped reading list is staged privately and removed on every
     {title: "測試 <script>&\"'", url: "https://example.test/?x=1&y=2"},
     {title: "Second", url: "http://second.test/"}
   ];
-  for (const outcome of ["shared", "cancelled", "error", "disconnect"]) {
+  for (const outcome of ["completed", "cancelled", "error", "disconnect"]) {
     const reply = simulate({entries}, outcome, "tabs");
     if (outcome !== "disconnect") {
       assert.equal(reply.requestId, requestId);

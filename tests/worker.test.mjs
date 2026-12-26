@@ -254,6 +254,21 @@ test("setup distinguishes older helpers and ignores unrelated ping replies", () 
   assert.deepEqual(results, ["legacy", "no-png", "no-tabs", "ready"]);
 });
 
+test("completion and legacy shared replies clear busy feedback without claiming delivery", () => {
+  for (const status of ["completed", "shared"]) {
+    let finish;
+    const {click, toolbar} = loadWorker(({requestId}, reply) => {
+      finish = () => reply({version: 1, requestId, status});
+    });
+    const share = () => click({menuItemId: "page", pageUrl: "https://example.com/"});
+    share();
+    share();
+    assert.equal(toolbar.badge, "!");
+    finish();
+    assert.deepEqual(toolbar, {title: "AirDrop current page", badge: ""});
+  }
+});
+
 test("an accepted share blocks setup and a second share until cancellation", () => {
   const actions = [];
   const results = [];

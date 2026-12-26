@@ -79,7 +79,7 @@ test("preview, cancel, retry and share synthetic content in Chromium", async t =
             reply({version, requestId, status: "accepted"});
             globalThis.cancelPicker = () => reply({version, requestId, status: "cancelled"});
           } else {
-            reply({version, requestId, status: "shared"});
+            reply({version, requestId, status: "completed"});
           }
         }
       };

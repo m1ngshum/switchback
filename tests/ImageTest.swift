@@ -36,7 +36,7 @@ struct ImageTest {
         }
         let delegate = Share(id: request.id, service: service, stagedFile: file)
         switch CommandLine.arguments[2] {
-        case "shared":
+        case "completed":
             delegate.sharingService(service, didShareItems: [file])
         case "cancelled", "error":
             let code = CommandLine.arguments[2] == "cancelled" ? NSUserCancelledError : NSFileWriteUnknownError

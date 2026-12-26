@@ -14,7 +14,8 @@ final class Share: NSObject, NSSharingServiceDelegate {
 
     func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
         cleanUp()
-        respond("shared", id: id)
+        // AirDrop can call didShareItems even when the user cancels the picker.
+        respond("completed", id: id)
         exit(0)
     }
 

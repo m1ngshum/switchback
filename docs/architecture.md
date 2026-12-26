@@ -121,9 +121,12 @@ a private temporary directory. It removes the directory on completion, failure,
 cancellation or orderly disconnect. Limits are 128 KiB
 framed input, 8 KiB per URL and 16 KiB per text selection, measured in UTF-8
 bytes. The port first gets `accepted` when the host is about to invoke AppKit.
-Only the AppKit delegate can return `shared`, `cancelled` or a terminal share
-error. `shared` is an OS callback; the project does not independently inspect
-the recipient device. No payload is written to logs or included in errors.
+The helper reports `completed` for AppKit’s `didShareItems` callback. On
+macOS 27.4, AirDrop invoked this callback after the user clicked Cancel.
+The extension treats legacy `shared` replies the same way. Neither confirms
+delivery. An explicit user cancellation error still returns `cancelled`,
+and other delegate failures return `SHARE_FAILED`. No payload is written
+to logs or included in errors.
 
 Switchback retains the native host ID `app.braveairdrop.host` so existing
 registrations and older helpers remain compatible. The installer registers

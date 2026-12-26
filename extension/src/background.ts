@@ -207,7 +207,7 @@ function sendShare(kind: "url" | "text" | "selectionWithSource" | "png" | "tabs"
     if (response.version !== 1 || response.requestId !== requestId) return;
     if (response.status === "accepted") return;
     close();
-    if (response.status === "shared" || response.status === "cancelled") {
+    if (response.status === "completed" || response.status === "cancelled" || response.status === "shared") {
       clearFeedback();
     } else {
       const code = response.error?.code ?? "";
